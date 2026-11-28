@@ -20,6 +20,12 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            uploaded_file?: import('@/types').UploadedFileData | null;
+            flash?: {
+                success?: string | null;
+                error?: string | null;
+                uploaded_file?: import('@/types').UploadedFileData | null;
+            };
             [key: string]: unknown;
         };
     }

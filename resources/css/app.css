@@ -3,9 +3,17 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
-@theme inline {
-    --font-sans:
-        Instrument Sans, ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+@font-face {
+    font-family: 'Novo Serif';
+    src: local('Noto Serif');
+}
+
+@theme {
+    --font-sans: 'JetBrains Mono', ui-sans-serif, system-ui, sans-serif;
+    --font-mono:
+        'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        monospace;
+    --font-serif:
+        'Noto Serif', 'Novo Serif', Georgia, Cambria, 'Times New Roman', Times,
+        serif;
 }

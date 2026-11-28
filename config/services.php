@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'jev' => [
+        'api_key' => env('JEV_API_KEY'),
+        'base_url' => env('JEV_BASE_URL'),
+    ],
+
 ];
