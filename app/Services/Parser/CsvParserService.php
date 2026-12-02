@@ -29,11 +29,11 @@ class CsvParserService
         }
         $headerData = $this->parseHeader($file, $savedFile->id);
 
-        $rowCount = 1;
+        $rowNumber = 1;
 
         while (($row = fgetcsv($file)) !== false) {
-            $this->addRow($row, $headerData);
-            $rowCount++;
+            $this->addRow($row, $headerData, $rowNumber);
+            $rowNumber++;
         }
         fclose($file);
 
@@ -81,8 +81,9 @@ class CsvParserService
 
     /**
      * @param  array<FileHeader>  $headerData
+     * @param  int  $rowNumber  1-based data row index, used to reassemble cells into records.
      */
-    private function addRow(array|false $csvData, array $headerData): void
+    private function addRow(array|false $csvData, array $headerData, int $rowNumber): void
     {
         $strictValidation = count($csvData) > count($headerData);
 
@@ -99,7 +100,8 @@ class CsvParserService
                         ->addData(
                             $value,
                             $headerData[$i]->id,
-                            $headerData[$i]->saved_file_id);
+                            $headerData[$i]->saved_file_id,
+                            $rowNumber);
 
                     continue;
                 }
@@ -112,7 +114,8 @@ class CsvParserService
                         ->addData(
                             $value,
                             $headerData[$i]->id,
-                            $headerData[$i]->saved_file_id);
+                            $headerData[$i]->saved_file_id,
+                            $rowNumber);
 
                     continue;
                 }
@@ -125,7 +128,8 @@ class CsvParserService
                 ->addData(
                     $value,
                     $headerData[$i]->id,
-                    $headerData[$i]->saved_file_id);
+                    $headerData[$i]->saved_file_id,
+                    $rowNumber);
         }
     }
 

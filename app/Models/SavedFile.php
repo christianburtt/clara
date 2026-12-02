@@ -24,4 +24,24 @@ class SavedFile extends Model
     {
         return $this->hasMany(FileHeader::class)->orderBy('position');
     }
+
+    /**
+     * The raw cells parsed from this file.
+     *
+     * @return HasMany<FileDataRow, $this>
+     */
+    public function cells(): HasMany
+    {
+        return $this->hasMany(FileDataRow::class);
+    }
+
+    /**
+     * The conversation Clara has had about this file, oldest first.
+     *
+     * @return HasMany<ChatMessage, $this>
+     */
+    public function chatMessages(): HasMany
+    {
+        return $this->hasMany(ChatMessage::class)->orderBy('id');
+    }
 }

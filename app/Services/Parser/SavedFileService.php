@@ -18,12 +18,13 @@ class SavedFileService
         ]);
     }
 
-    public function addData(mixed $data, int $file_header_id, int $saved_file_id): FileDataRow
+    public function addData(mixed $data, int $file_header_id, int $saved_file_id, ?int $row_number = null): FileDataRow
     {
         return FileDataRow::create([
             'file_header_id' => $file_header_id,
             'saved_file_id' => $saved_file_id,
             'value' => $data,
+            'row_number' => $row_number,
         ]);
     }
 }

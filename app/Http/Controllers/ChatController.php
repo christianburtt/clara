@@ -6,7 +6,6 @@ use App\Http\Requests\SendChatMessageRequest;
 use App\Models\SavedFile;
 use App\Services\Chat\ClaraChatService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,36 +32,25 @@ class ChatController extends Controller
                     'type' => $header->header_type?->value,
                 ])->values()->all(),
             ],
-            // TODO: Load persisted conversation history here once messages are stored.
-            'messages' => [
-                $this->claraChatService->greeting($savedFile),
-            ],
+            'messages' => $this->claraChatService->conversation($savedFile),
         ]);
     }
 
     /**
      * Receive a user message and return Clara's reply.
      *
-     * TODO: When replies move to a queued job + broadcasting/streaming, return
-     * 202 with the user message only and push the assistant message over the
-     * channel the frontend subscribes to in useClaraChat().
+     * Clara may run several queries and build artifacts before answering, so
+     * this can take a while. Moving it to a queued job with streamed events is
+     * the natural next step (useClaraChat() already handles those events).
      */
     public function store(SendChatMessageRequest $request, SavedFile $savedFile): JsonResponse
     {
-        $content = $request->string('content')->trim()->toString();
+        set_time_limit(max(60, (int) config('clara.timeout') * 2));
 
-        $userMessage = [
-            'id' => (string) Str::uuid(),
-            'client_id' => $request->input('client_id'),
-            'role' => 'user',
-            'content' => $content,
-            'created_at' => now()->toIso8601String(),
-            'artifacts' => [],
-        ];
-
-        return response()->json([
-            'user_message' => $userMessage,
-            'assistant_message' => $this->claraChatService->reply($savedFile, $content),
-        ]);
+        return response()->json($this->claraChatService->reply(
+            $savedFile,
+            $request->string('content')->trim()->toString(),
+            $request->input('client_id'),
+        ));
     }
 }
