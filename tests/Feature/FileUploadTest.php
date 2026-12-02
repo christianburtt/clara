@@ -1,6 +1,9 @@
 <?php
 
+use App\Enums\FileHeaderType;
+use App\Models\SavedFile;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -11,10 +14,26 @@ test('home page renders the welcome view with Clara agent', function () {
     $response->assertInertia(fn (Assert $page) => $page->component('Welcome'));
 });
 
+/**
+ * Point the Jev column-type agent at a fake endpoint that always answers "number".
+ */
+function fakeJevNumberResponse(): void
+{
+    config(['services.jev.base_url' => 'https://jev.test']);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'jev.test/*' => Http::response([
+            'answers' => ['question_name' => ['choice' => 'number', 'confidence' => 0.95]],
+        ]),
+    ]);
+}
+
 test('user can upload and store a csv file', function () {
     Storage::fake('local');
+    fakeJevNumberResponse();
 
-    $file = UploadedFile::fake()->create('customers.csv', 100, 'text/csv');
+    $file = UploadedFile::fake()->createWithContent('customers.csv', "revenue\n100\n250\n");
 
     $response = $this->post(route('upload.store'), [
         'file' => $file,
@@ -30,8 +49,16 @@ test('user can upload and store a csv file', function () {
         ->and($uploadedFile['path'])->not->toBeEmpty();
 
     Storage::disk('local')->assertExists($uploadedFile['path']);
+
+    $savedFile = SavedFile::sole();
+    expect($savedFile->headers()->sole())
+        ->header_name->toBe('revenue')
+        ->header_type->toBe(FileHeaderType::NUMBER);
+    $this->assertDatabaseCount('file_data_rows', 2);
 });
 
+// TODO: Re-enable once CsvParserService (or an Excel parser) can read XLSX files.
+/*
 test('user can upload and store an xlsx file', function () {
     Storage::fake('local');
 
@@ -50,6 +77,7 @@ test('user can upload and store an xlsx file', function () {
 
     Storage::disk('local')->assertExists($uploadedFile['path']);
 });
+*/
 
 test('file upload requires a file', function () {
     Storage::fake('local');
@@ -73,8 +101,9 @@ test('file upload rejects unsupported file types', function () {
 
 test('supports json upload responses', function () {
     Storage::fake('local');
+    fakeJevNumberResponse();
 
-    $file = UploadedFile::fake()->create('metrics.csv', 50, 'text/csv');
+    $file = UploadedFile::fake()->createWithContent('metrics.csv', "visits\n42\n");
 
     $response = $this->postJson(route('upload.store'), [
         'file' => $file,

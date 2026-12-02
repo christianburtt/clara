@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { show as chatShowAction } from '@/actions/App/Http/Controllers/ChatController';
 import { store as uploadStoreAction } from '@/actions/App/Http/Controllers/FileUploadController';
 import type { UploadedFileData } from '@/types';
 
@@ -197,7 +198,11 @@ function formatDate(isoString: string): string {
                     <div
                         class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/40 bg-linear-to-br from-cyan-500/20 to-indigo-500/20 shadow-inner shadow-cyan-500/20"
                     >
-                        <img src="clara.jpeg" class="rounded-xl" alt="clara-headshot"/>
+                        <img
+                            src="clara.jpeg"
+                            class="rounded-xl"
+                            alt="clara-headshot"
+                        />
                         <span
                             class="absolute -right-0.5 -bottom-0.5 flex h-3 w-3"
                         >
@@ -259,7 +264,11 @@ function formatDate(isoString: string): string {
                         <div
                             class="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-400/40 bg-linear-to-br from-cyan-500/20 via-indigo-500/20 to-purple-500/20 shadow-lg shadow-cyan-950/50"
                         >
-                            <img src="clara.jpeg" class="rounded-xl" alt="clara-headshot"/>
+                            <img
+                                src="clara.jpeg"
+                                class="rounded-xl"
+                                alt="clara-headshot"
+                            />
                         </div>
                         <span
                             class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-cyan-400 text-[9px] font-bold text-zinc-950"
@@ -284,8 +293,8 @@ function formatDate(isoString: string): string {
                         <h1
                             class="font-serif text-2xl leading-snug font-normal tracking-normal text-zinc-100 sm:text-3xl"
                         >
-                            Thanks for coming. Upload a csv or xlsx file
-                            to get started
+                            Thanks for coming. Upload a csv or xlsx file to get
+                            started
                         </h1>
 
                         <p
@@ -420,13 +429,35 @@ function formatDate(isoString: string): string {
                             </div>
                         </div>
 
-                        <button
-                            type="button"
-                            @click="triggerFileInput"
-                            class="shrink-0 rounded-lg border border-zinc-700/80 bg-zinc-800/60 px-3 py-1.5 font-mono text-xs text-zinc-200 transition hover:bg-zinc-700/60 hover:text-white"
-                        >
-                            Upload Another
-                        </button>
+                        <div class="flex shrink-0 flex-col items-stretch gap-2">
+                            <Link
+                                v-if="storedFile.id"
+                                :href="chatShowAction(storedFile.id)"
+                                class="inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 font-mono text-xs font-semibold text-zinc-950 shadow-lg shadow-cyan-500/25 transition hover:bg-cyan-400 active:scale-95"
+                            >
+                                <svg
+                                    class="h-3.5 w-3.5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2.2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path
+                                        d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                                    />
+                                </svg>
+                                <span>Start Chat with Clara</span>
+                            </Link>
+                            <button
+                                type="button"
+                                @click="triggerFileInput"
+                                class="rounded-lg border border-zinc-700/80 bg-zinc-800/60 px-3 py-1.5 font-mono text-xs text-zinc-200 transition hover:bg-zinc-700/60 hover:text-white"
+                            >
+                                Upload Another
+                            </button>
+                        </div>
                     </div>
                 </div>
             </transition>

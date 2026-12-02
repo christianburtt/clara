@@ -8,6 +8,7 @@ use App\Models\SavedFile;
 use App\Services\Agents\DecisionAgents\JevAgent;
 use Carbon\Carbon;
 use Carbon\Exceptions\InvalidDateException;
+use Illuminate\Support\Facades\Storage;
 
 class CsvParserService
 {
@@ -21,7 +22,7 @@ class CsvParserService
 
     public function parseFile(SavedFile $savedFile): void
     {
-        $file = fopen(storage_path('app/private/'.$savedFile->path), 'r');
+        $file = Storage::disk('local')->readStream($savedFile->path);
 
         if (! $file) {
             throw new \Exception('File not found');

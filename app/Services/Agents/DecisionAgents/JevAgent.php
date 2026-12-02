@@ -38,7 +38,7 @@ class JevAgent implements DecisionAgent
 
         $response = Http::jev()->post('/', $payload);
         if ($response->failed()) {
-            throw new \Exception('Jev failed:'.$response->error());
+            throw new \Exception('Jev failed with status '.$response->status().': '.$response->body());
         }
 
         $data = $response->json();

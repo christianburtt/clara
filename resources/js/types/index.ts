@@ -1,7 +1,7 @@
 export * from './auth';
 
 export interface UploadedFileData {
-    id: string;
+    id: number;
     original_name: string;
     stored_name: string;
     path: string;
@@ -10,3 +10,5 @@ export interface UploadedFileData {
     mime_type: string;
     uploaded_at: string;
 }
+
+export * from './chat';

@@ -53,6 +53,7 @@ class FileUploadController extends Controller
         $csvParserService = app(CsvParserService::class);
         $csvParserService->parseFile($storedFile);
 
+        $fileData['id'] = $storedFile->id;
         $fileData['uploaded_at'] = $storedFile->created_at->toIso8601String();
 
         if ($request->wantsJson()) {
