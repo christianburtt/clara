@@ -2,8 +2,14 @@
 
 namespace App\Services\Chat;
 
+use App\Ai\Agents\ClaraAgent;
+use App\Models\ChatMessage;
 use App\Models\SavedFile;
-use Illuminate\Support\Str;
+use App\Services\Dataset\DatasetQueryService;
+use Illuminate\Support\Facades\DB;
+use Laravel\Ai\Messages\AssistantMessage;
+use Laravel\Ai\Messages\Message;
+use Laravel\Ai\Messages\UserMessage;
 
 /**
  * Produces Clara's side of the conversation.
@@ -12,113 +18,181 @@ use Illuminate\Support\Str;
  * (see resources/js/types/chat.ts). Artifacts attached to a message are
  * rendered inline as cards and opened on the chat canvas.
  *
- * @phpstan-type ChartArtifact array{id: string, type: 'chart', title: string, description?: string|null, data: array{kind: 'bar'|'line', x_label?: string|null, y_label?: string|null, labels: list<string>, series: list<array{name: string, values: list<int|float|null>}>}}
- * @phpstan-type TableArtifact array{id: string, type: 'table', title: string, description?: string|null, data: array{columns: list<string>, rows: list<list<string|int|float|null>>}}
- * @phpstan-type MarkdownArtifact array{id: string, type: 'markdown', title: string, description?: string|null, data: array{body: string}}
- * @phpstan-type ChatMessage array{id: string, role: 'user'|'assistant', content: string, created_at: string, artifacts: list<ChartArtifact|TableArtifact|MarkdownArtifact>}
+ * @phpstan-type ArtifactSource array{file: string, query?: string, queries?: list<string>, rows_scanned?: int, rows_matched?: int, truncated?: bool}
+ * @phpstan-type ChartArtifact array{id: string, type: 'chart', title: string, description?: string|null, source?: ArtifactSource, data: array{kind: 'bar'|'line', x_label?: string|null, y_label?: string|null, labels: list<string>, series: list<array{name: string, values: list<int|float|null>}>}}
+ * @phpstan-type TableArtifact array{id: string, type: 'table', title: string, description?: string|null, source?: ArtifactSource, data: array{columns: list<string>, rows: list<list<string|int|float|null>>}}
+ * @phpstan-type MarkdownArtifact array{id: string, type: 'markdown', title: string, description?: string|null, source?: ArtifactSource, data: array{body: string}}
+ * @phpstan-type ChatArtifact ChartArtifact|TableArtifact|MarkdownArtifact
+ * @phpstan-type ChatMessagePayload array{id: string, client_id?: string|null, role: string, content: string, created_at: string|null, artifacts: list<array<string, mixed>>}
  */
 class ClaraChatService
 {
+    public const string GREETING = 'Ok, I have your data. Now where do we start?';
+
+    public function __construct(
+        private readonly DatasetQueryService $queries,
+        private readonly FigureVerifier $verifier,
+    ) {}
+
     /**
-     * The opening message Clara sends once a dataset is ready.
+     * The conversation so far, opening with Clara's greeting.
      *
-     * @return ChatMessage
+     * @return list<ChatMessagePayload>
+     */
+    public function conversation(SavedFile $savedFile): array
+    {
+        return [
+            $this->greeting($savedFile),
+            ...$savedFile->chatMessages()->get()->map(fn (ChatMessage $m) => $m->toChatPayload())->all(),
+        ];
+    }
+
+    /**
+     * The opening message Clara sends once a dataset is ready. Not persisted.
+     *
+     * @return ChatMessagePayload
      */
     public function greeting(SavedFile $savedFile): array
     {
-        return $this->assistantMessage('Ok, I have your data. Now where do we start?');
-    }
-
-    /**
-     * Generate Clara's reply to a user message.
-     *
-     * TODO: Replace this stub with the real agent pipeline (LLM call, tool use
-     * against the normalized file data, persisted conversation history).
-     * Until then it echoes a placeholder and, when the message mentions
-     * "chart" or "table", returns a demo artifact so the canvas can be exercised.
-     *
-     * @return ChatMessage
-     */
-    public function reply(SavedFile $savedFile, string $content): array
-    {
-        $artifacts = [];
-        $normalizedContent = Str::lower($content);
-
-        if (Str::contains($normalizedContent, 'chart')) {
-            $artifacts[] = $this->demoChartArtifact();
-        }
-
-        if (Str::contains($normalizedContent, 'table')) {
-            $artifacts[] = $this->demoTableArtifact($savedFile);
-        }
-
-        $reply = $artifacts === []
-            ? "I heard you: \"{$content}\". My analysis engine isn't wired up yet, but this is where my answer will appear. (Try asking for a chart or a table to preview the canvas.)"
-            : 'Here\'s a preview artifact. Open it on the canvas to take a closer look. This is placeholder data until my analysis engine is connected.';
-
-        return $this->assistantMessage($reply, $artifacts);
-    }
-
-    /**
-     * Build an assistant message payload.
-     *
-     * @param  list<ChartArtifact|TableArtifact|MarkdownArtifact>  $artifacts
-     * @return ChatMessage
-     */
-    private function assistantMessage(string $content, array $artifacts = []): array
-    {
         return [
-            'id' => (string) Str::uuid(),
+            'id' => 'greeting-'.$savedFile->id,
             'role' => 'assistant',
-            'content' => $content,
-            'created_at' => now()->toIso8601String(),
-            'artifacts' => $artifacts,
+            'content' => self::GREETING,
+            'created_at' => $savedFile->created_at?->toIso8601String(),
+            'artifacts' => [],
         ];
     }
 
     /**
-     * @return ChartArtifact
+     * Answer a user message and persist both sides of the exchange.
+     *
+     * Nothing is stored if the agent fails, so the client can safely retry.
+     *
+     * @return array{user_message: ChatMessagePayload, assistant_message: ChatMessagePayload}
      */
-    private function demoChartArtifact(): array
+    public function reply(SavedFile $savedFile, string $content, ?string $clientId = null): array
     {
+        [$answer, $artifacts, $meta] = $this->queries->isQueryable($savedFile)
+            ? $this->analyse($savedFile, $content)
+            : ["I can't read the rows of **{$savedFile->original_name}** — it was uploaded before I could keep track of which values belong together. Please upload it again and I'll take it from there.", [], []];
+
+        [$user, $assistant] = DB::transaction(fn () => [
+            $savedFile->chatMessages()->create(['role' => 'user', 'content' => $content]),
+            $savedFile->chatMessages()->create([
+                'role' => 'assistant',
+                'content' => $answer,
+                'artifacts' => $artifacts,
+                'meta' => $meta ?: null,
+            ]),
+        ]);
+
         return [
-            'id' => (string) Str::uuid(),
-            'type' => 'chart',
-            'title' => 'Monthly revenue (demo)',
-            'description' => 'Placeholder data until the agent builds real charts.',
-            'data' => [
-                'kind' => 'line',
-                'x_label' => 'Month',
-                'y_label' => 'Revenue',
-                'labels' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-                'series' => [
-                    ['name' => '2025', 'values' => [42, 48, 45, 61, 58, 72]],
-                    ['name' => '2026', 'values' => [51, 55, 63, 70, 79, 88]],
-                ],
-            ],
+            'user_message' => [...$user->toChatPayload(), 'client_id' => $clientId],
+            'assistant_message' => $assistant->toChatPayload(),
         ];
     }
 
     /**
-     * @return TableArtifact
+     * Run the agent and check its figures against the data.
+     *
+     * @return array{0: string, 1: list<ChatArtifact>, 2: array<string, mixed>}
      */
-    private function demoTableArtifact(SavedFile $savedFile): array
+    private function analyse(SavedFile $savedFile, string $content): array
     {
-        $headers = $savedFile->headers()->get(['header_name', 'header_type', 'position']);
+        $profile = $this->queries->profile($savedFile);
+        $session = new AnalysisSession($savedFile, $this->queries);
+        $previous = $savedFile->chatMessages()->reorder('id', 'desc')->limit((int) config('clara.history', 20))->get()->reverse()->values();
 
-        return [
-            'id' => (string) Str::uuid(),
-            'type' => 'table',
-            'title' => 'Detected columns',
-            'description' => "Columns parsed from {$savedFile->original_name}.",
-            'data' => [
-                'columns' => ['#', 'Column', 'Type'],
-                'rows' => $headers->map(fn ($header): array => [
-                    $header->position,
-                    $header->header_name,
-                    $header->header_type?->value,
-                ])->values()->all(),
-            ],
-        ];
+        $session->rememberNumbers($this->numbersIn($profile));
+        foreach ($previous as $message) {
+            $session->rememberNumbers($this->numbersIn($message->artifacts ?? []));
+            if ($message->role === 'assistant' && empty($message->meta['unverified_figures'])) {
+                $session->rememberNumbers(array_column($this->verifier->extract($message->content, includeTrivial: true), 'value'));
+            }
+        }
+
+        $history = array_values($previous->map(fn (ChatMessage $m) => $this->toAgentMessage($m))->all());
+
+        $answer = trim((new ClaraAgent($session, $profile, $history))->prompt($content)->text);
+        $meta = [];
+
+        if (config('clara.verify_figures')) {
+            $unverified = $this->verifier->unverified($answer, $session->knownNumbers(), $content);
+
+            if ($unverified !== []) {
+                $revision = (new ClaraAgent($session, $profile, [...$history, new UserMessage($content), new AssistantMessage($answer)]))
+                    ->prompt($this->revisionPrompt($unverified, $session))->text;
+
+                $answer = trim($revision) ?: $answer;
+                $unverified = $this->verifier->unverified($answer, $session->knownNumbers(), $content);
+            }
+
+            if ($unverified !== []) {
+                $meta['unverified_figures'] = $unverified;
+                $answer .= "\n\n> ⚠️ I couldn't trace these figures back to your file: ".implode(', ', $unverified).'. Treat them as unverified.';
+            }
+        }
+
+        if ($answer === '') {
+            $answer = $session->artifacts() === []
+                ? "I wasn't able to finish that analysis. Could you rephrase or narrow the question?"
+                : "I've added the results to the canvas.";
+        }
+
+        return [$answer, $session->artifacts(), $meta];
+    }
+
+    /**
+     * @param  list<string>  $unverified
+     */
+    private function revisionPrompt(array $unverified, AnalysisSession $session): string
+    {
+        $artifacts = array_map(fn (array $a) => '"'.$a['title'].'"', $session->artifacts());
+
+        return '[Automated accuracy check — not from the user] Your previous reply quoted figures that do not appear in any '
+            .'query result: '.implode(', ', $unverified).'. Rewrite your reply to the user\'s last message so that every figure '
+            .'comes from a query_dataset result (run more queries if needed) or remove those figures. '
+            .($artifacts === [] ? '' : 'These artifacts are already on the canvas, so don\'t recreate them: '.implode(', ', $artifacts).'. ')
+            .'Reply only with the revised answer; do not mention this check.';
+    }
+
+    /**
+     * Represent a stored message to the model. Artifacts are summarized so
+     * Clara knows what is already on the canvas.
+     */
+    private function toAgentMessage(ChatMessage $message): Message
+    {
+        if ($message->role === 'user') {
+            return new UserMessage($message->content);
+        }
+
+        $content = $message->content;
+
+        if (! empty($message->artifacts)) {
+            $content .= "\n\n[Artifacts on the canvas from this reply: ".implode('; ', array_map(
+                fn (array $a) => ($a['type'] ?? 'artifact').' "'.($a['title'] ?? '').'"'.(isset($a['source']['query']) ? ' — '.$a['source']['query'] : ''),
+                $message->artifacts,
+            )).']';
+        }
+
+        return new AssistantMessage($content);
+    }
+
+    /**
+     * @return list<int|float>
+     */
+    private function numbersIn(mixed $data): array
+    {
+        $numbers = [];
+
+        if (is_array($data)) {
+            array_walk_recursive($data, function (mixed $value) use (&$numbers): void {
+                if (is_int($value) || is_float($value)) {
+                    $numbers[] = $value;
+                }
+            });
+        }
+
+        return $numbers;
     }
 }

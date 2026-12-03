@@ -36,11 +36,25 @@ export interface MarkdownArtifactData {
     body: string;
 }
 
+/**
+ * Where an artifact's data came from. Every chart and table is built from a
+ * query Clara ran against the uploaded file.
+ */
+export interface ArtifactSource {
+    file: string;
+    query?: string;
+    queries?: string[];
+    rows_scanned?: number;
+    rows_matched?: number;
+    truncated?: boolean;
+}
+
 interface BaseArtifact<TType extends string, TData> {
     id: string;
     type: TType;
     title: string;
     description?: string | null;
+    source?: ArtifactSource | null;
     data: TData;
 }
 
