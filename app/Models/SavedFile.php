@@ -20,8 +20,6 @@ class SavedFile extends Model
 
     /**
      * Uploads expire 24 hours after they are made.
-     *
-     * @return Builder|SavedFile
      */
     public function prunable(): Builder|SavedFile
     {
