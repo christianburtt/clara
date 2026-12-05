@@ -721,8 +721,8 @@ function formatDate(isoString: string): string {
                         Parse Raw Data
                     </h4>
                     <p class="mt-1 font-mono text-xs text-zinc-400">
-                        Automatic parsing of CSV delimiters and multi-sheet
-                        Excel workbooks.
+                        Automatic parsing of CSV files and Excel workbooks
+                        (.xlsx, .xls).
                     </p>
                 </div>
 

@@ -1,16 +1,16 @@
 # Clara T. — Data Analysis Agent
 
-Clara T. (a nod to *clarity*) is an AI data analyst. Upload a CSV or Excel file and ask questions about it in plain English. Clara T. runs real queries against your data and answers with charts, tables and short reports.
+Clara T. (a nod to _clarity_) is an AI data analyst. Upload a CSV or Excel file and ask questions about it in plain English. Clara T. runs real queries against your data and answers with charts, tables and short reports.
 
 > **Not affiliated with Clara.com.** This project has no connection to Clara.com or its products. The name is a pun on "clarity".
 
 ## How it works
 
-1. **Upload**: you upload a `.csv`, `.xlsx` or `.xls` file (up to 50 MB). Its rows are stored in the database, and an AI classifier labels each column's type.
+1. **Upload**: you upload a `.csv`, `.xlsx` or `.xls` file (up to 50 MB). Its rows are stored in the database, and an AI classifier labels each column's type. For Excel files, the sheet that shows when the workbook opens is imported; formulas are imported as their results and dates as `YYYY-MM-DD`.
 2. **Chat**: Clara T. answers with tools that query the dataset and create charts, tables and reports. These appear on a canvas beside the chat.
 3. **Guardrails**:
-   - Each message is checked for prompt injection and relevance before it reaches the agent.
-   - Numbers in each reply are checked against the query results. If a number can't be traced to the file, Clara T. revises the reply once. Anything still unverified is flagged to you.
+    - Each message is checked for prompt injection and relevance before it reaches the agent.
+    - Numbers in each reply are checked against the query results. If a number can't be traced to the file, Clara T. revises the reply once. Anything still unverified is flagged to you.
 4. **Expiry**: uploads and their conversations are deleted 24 hours after upload (`model:prune`, run hourly by the scheduler).
 
 ## Stack
@@ -26,8 +26,8 @@ Clara T. (a nod to *clarity*) is an AI data analyst. Upload a CSV or Excel file 
 - Node.js 22+ and npm
 - MySQL 8+, or SQLite
 - API keys:
-  - **Anthropic** (`ANTHROPIC_API_KEY`), for the chat agent (default provider)
-  - **TypeSafe** (`TYPESAFE_API_KEY`), for classification: column typing on upload and the input guardrail
+    - **Anthropic** (`ANTHROPIC_API_KEY`), for the chat agent (default provider)
+    - **TypeSafe** (`TYPESAFE_API_KEY`), for classification: column typing on upload and the input guardrail
 
 ## Installation
 
@@ -97,14 +97,14 @@ In production, add the usual cron entry for `php artisan schedule:run`.
 
 ### Agent settings (`config/clara.php`)
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `CLARA_AI_PROVIDER` | `anthropic` | AI SDK provider for the chat agent |
-| `CLARA_AI_MODEL` | provider default | Model for the chat agent |
-| `CLARA_MAX_STEPS` | `12` | Max tool calls (queries, charts, etc.) per reply |
-| `CLARA_TIMEOUT` | `120` | Seconds before a reply times out |
-| `CLARA_HISTORY_MESSAGES` | `20` | Earlier messages sent back to the model |
-| `CLARA_VERIFY_FIGURES` | `true` | Check figures in replies against query results |
+| Variable                 | Default          | Purpose                                          |
+| ------------------------ | ---------------- | ------------------------------------------------ |
+| `CLARA_AI_PROVIDER`      | `anthropic`      | AI SDK provider for the chat agent               |
+| `CLARA_AI_MODEL`         | provider default | Model for the chat agent                         |
+| `CLARA_MAX_STEPS`        | `12`             | Max tool calls (queries, charts, etc.) per reply |
+| `CLARA_TIMEOUT`          | `120`            | Seconds before a reply times out                 |
+| `CLARA_HISTORY_MESSAGES` | `20`             | Earlier messages sent back to the model          |
+| `CLARA_VERIFY_FIGURES`   | `true`           | Check figures in replies against query results   |
 
 ### Using a different AI provider
 
