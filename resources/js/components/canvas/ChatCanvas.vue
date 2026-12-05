@@ -241,7 +241,7 @@ function typeLabel(type: string): string {
                         Nothing on the canvas yet
                     </p>
                     <p class="font-mono text-xs text-zinc-500">
-                        Charts, tables and reports Clara creates will show up
+                        Charts, tables and reports Clara T. creates will show up
                         here.
                     </p>
                 </div>

@@ -24,7 +24,7 @@ function createClientId(): string {
 
 /**
  * Owns the conversation state for a dataset: sending user messages,
- * receiving Clara's replies, and applying pushed server events.
+ * receiving Clara T.'s replies, and applying pushed server events.
  */
 export function useClaraChat(options: UseClaraChatOptions) {
     const messages: Ref<ChatMessage[]> = ref(
@@ -44,7 +44,7 @@ export function useClaraChat(options: UseClaraChatOptions) {
         client_id: null,
     });
 
-    /** True while Clara is working on a reply (request in flight or streaming). */
+    /** True while Clara T. is working on a reply (request in flight or streaming). */
     const isClaraThinking = computed<boolean>(
         () =>
             http.processing ||
@@ -155,14 +155,14 @@ export function useClaraChat(options: UseClaraChatOptions) {
                         clientId,
                         String(
                             errors.content ??
-                                'Clara could not read that message.',
+                                'Clara T. could not read that message.',
                         ),
                     );
                 },
                 onHttpException: () => {
                     markFailed(
                         clientId,
-                        'Clara hit a server error. Try again.',
+                        'Clara T. hit a server error. Try again.',
                     );
                 },
                 onNetworkError: () => {

@@ -14,7 +14,7 @@ use Laravel\Ai\Messages\Message;
 use Laravel\Ai\Messages\UserMessage;
 
 /**
- * Produces Clara's side of the conversation.
+ * Produces Clara T.'s side of the conversation.
  *
  * Every message returned here follows the shape the frontend expects
  * (see resources/js/types/chat.ts). Artifacts attached to a message are
@@ -38,7 +38,7 @@ class ClaraChatService
     ) {}
 
     /**
-     * The conversation so far, opening with Clara's greeting.
+     * The conversation so far, opening with Clara T.'s greeting.
      *
      * @return list<ChatMessagePayload>
      */
@@ -51,7 +51,7 @@ class ClaraChatService
     }
 
     /**
-     * The opening message Clara sends once a dataset is ready. Not persisted.
+     * The opening message Clara T. sends once a dataset is ready. Not persisted.
      *
      * @return ChatMessagePayload
      */
@@ -69,7 +69,7 @@ class ClaraChatService
     /**
      * Answer a user message and persist both sides of the exchange.
      *
-     * Messages are screened by the input guardrail before Clara sees them; a
+     * Messages are screened by the input guardrail before Clara T. sees them; a
      * blocked exchange is stored for the user but never sent back to the model.
      * Nothing is stored if the agent fails, so the client can safely retry.
      *
@@ -176,7 +176,7 @@ class ClaraChatService
 
     /**
      * Represent a stored message to the model. Artifacts are summarized so
-     * Clara knows what is already on the canvas.
+     * Clara T. knows what is already on the canvas.
      */
     private function toAgentMessage(ChatMessage $message): Message
     {

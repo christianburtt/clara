@@ -8,8 +8,12 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Classification;
 use Laravel\Ai\Responses\Data\ChoiceAnswer;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-test('home page renders the welcome view with Clara agent', function () {
+test('home page renders the welcome view with Clara T. agent', function () {
     $response = $this->get(route('home'));
 
     $response->assertOk();
@@ -167,27 +171,64 @@ test('parsed cells record their row number so records can be reassembled', funct
         ->toBe([[1, '3'], [1, '10'], [2, '5'], [2, '20']]);
 });
 
-// TODO: Re-enable once CsvParserService (or an Excel parser) can read XLSX files.
-/*
-test('user can upload and store an xlsx file', function () {
+/**
+ * Build an .xlsx upload from rows of cell values. Cells given as DateTime are
+ * stored as Excel dates; strings starting with "=" become formulas.
+ *
+ * @param  list<list<mixed>>  $rows
+ */
+function fakeXlsx(string $name, array $rows): UploadedFile
+{
+    $spreadsheet = new Spreadsheet;
+    $sheet = $spreadsheet->getActiveSheet();
+
+    foreach ($rows as $r => $row) {
+        foreach ($row as $c => $value) {
+            $coordinate = [$c + 1, $r + 1];
+
+            if ($value instanceof DateTimeInterface) {
+                $sheet->setCellValue($coordinate, ExcelDate::PHPToExcel($value));
+                $sheet->getStyle($coordinate)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_DATE_YYYYMMDD);
+            } else {
+                $sheet->setCellValue($coordinate, $value);
+            }
+        }
+    }
+
+    $path = tempnam(sys_get_temp_dir(), 'xlsx');
+    (new Xlsx($spreadsheet))->save($path);
+
+    return UploadedFile::fake()->createWithContent($name, (string) file_get_contents($path));
+}
+
+test('user can upload an xlsx file and its rows are parsed', function () {
     Storage::fake('local');
+    fakeHeaderTypes(['string', 'number', 'date', 'number']);
 
-    $file = UploadedFile::fake()->create('sales_q4.xlsx', 250, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    $this->post(route('upload.store'), [
+        'file' => fakeXlsx('sales_q4.xlsx', [
+            ['region', 'units', 'ordered_on', 'total'],
+            ['North', 3, new DateTimeImmutable('2026-01-05'), '=B2*10'],
+            [],
+            ['South', 2.5, new DateTimeImmutable('2026-01-06'), '=B4*10'],
+        ]),
+    ])->assertRedirect()->assertSessionHas('success');
 
-    $response = $this->post(route('upload.store'), [
-        'file' => $file,
+    expect(session('uploaded_file')['extension'])->toBe('xlsx');
+
+    $savedFile = SavedFile::sole();
+    $headerNames = $savedFile->headers()->pluck('header_name', 'id');
+
+    $rows = $savedFile->cells()->orderBy('id')->get()
+        ->groupBy('row_number')
+        ->map(fn ($cells) => $cells->mapWithKeys(fn ($cell) => [$headerNames[$cell->file_header_id] => $cell->value])->all())
+        ->all();
+
+    expect($rows)->toBe([
+        1 => ['region' => 'North', 'units' => '3', 'ordered_on' => '2026-01-05', 'total' => '30'],
+        2 => ['region' => 'South', 'units' => '2.5', 'ordered_on' => '2026-01-06', 'total' => '25'],
     ]);
-
-    $response->assertRedirect();
-    $response->assertSessionHas('uploaded_file');
-
-    $uploadedFile = session('uploaded_file');
-    expect($uploadedFile['original_name'])->toBe('sales_q4.xlsx')
-        ->and($uploadedFile['extension'])->toBe('xlsx');
-
-    Storage::disk('local')->assertExists($uploadedFile['path']);
 });
-*/
 
 test('file upload requires a file', function () {
     Storage::fake('local');

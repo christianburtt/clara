@@ -16,7 +16,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Clara - Data Analysis Agent') }}</title>
+            <title>{{ config('app.name', 'Clara T. - Data Analysis Agent') }}</title>
         </x-inertia::head>
     </head>
     <body class="bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 min-h-screen">

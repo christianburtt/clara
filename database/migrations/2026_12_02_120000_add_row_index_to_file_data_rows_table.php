@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('file_data_rows', function (Blueprint $table) {
-            // Clara reassembles records by scanning a file's cells in row order.
+            // Clara T. reassembles records by scanning a file's cells in row order.
             $table->index(['saved_file_id', 'row_number']);
         });
     }

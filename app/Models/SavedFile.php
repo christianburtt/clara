@@ -58,7 +58,7 @@ class SavedFile extends Model
     }
 
     /**
-     * The conversation Clara has had about this file, oldest first.
+     * The conversation Clara T. has had about this file, oldest first.
      *
      * @return HasMany<ChatMessage, $this>
      */

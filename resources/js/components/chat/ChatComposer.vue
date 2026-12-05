@@ -74,14 +74,14 @@ defineExpose({
             <div
                 class="pointer-events-none absolute -top-px right-10 left-10 h-px bg-linear-to-r from-transparent via-cyan-400/40 to-transparent"
             />
-            <label for="clara-composer" class="sr-only">Message Clara</label>
+            <label for="clara-composer" class="sr-only">Message Clara T.</label>
             <textarea
                 id="clara-composer"
                 ref="textarea"
                 v-model="draft"
                 v-focus
                 rows="1"
-                placeholder="Ask Clara about your data…"
+                placeholder="Ask Clara T. about your data…"
                 class="max-h-50 min-h-11 grow resize-none bg-transparent px-3 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
                 @keydown="onKeydown"
             />

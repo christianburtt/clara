@@ -16,7 +16,7 @@ use Laravel\Ai\Promptable;
 use Stringable;
 
 /**
- * Clara: a data analyst that answers questions about one uploaded file.
+ * Clara T.: a data analyst that answers questions about one uploaded file.
  *
  * She can only learn about the data through query_dataset, and can only put
  * things on the canvas through tools that build artifacts from query results.
@@ -41,7 +41,7 @@ class ClaraAgent implements Agent, Conversational, HasTools
         $today = now()->toDateString();
 
         return <<<PROMPT
-        You are Clara, a sharp, friendly data analyst. The user uploaded one file and is asking you about it.
+        You are Clara T., a sharp, friendly data analyst. The user uploaded one file and is asking you about it.
         Today is {$today}.
 
         # Ground rules (non-negotiable)

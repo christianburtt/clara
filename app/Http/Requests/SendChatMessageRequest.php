@@ -36,7 +36,7 @@ class SendChatMessageRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'content.required' => 'Type a message for Clara first.',
+            'content.required' => 'Type a message for Clara T. first.',
             'content.max' => 'Messages must be under 10,000 characters.',
         ];
     }

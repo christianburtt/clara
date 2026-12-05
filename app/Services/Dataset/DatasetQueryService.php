@@ -93,7 +93,7 @@ class DatasetQueryService
     public function records(SavedFile $savedFile): Generator
     {
         if (! $this->isQueryable($savedFile)) {
-            throw new DatasetQueryException('This file was uploaded before Clara tracked row numbers, so its rows cannot be reassembled. Ask the user to re-upload the file.');
+            throw new DatasetQueryException('This file was uploaded before Clara T. tracked row numbers, so its rows cannot be reassembled. Ask the user to re-upload the file.');
         }
 
         $maxRow = $this->rowCount($savedFile);

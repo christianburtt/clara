@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Classification;
 use Laravel\Ai\Classification\Choice;
 use Laravel\Ai\Responses\Data\ChoiceAnswer;
+use PhpOffice\PhpSpreadsheet\Calculation\Exception as CalculationException;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 class CsvParserService
 {
@@ -25,6 +29,9 @@ class CsvParserService
     /** Below this confidence a column is typed as OTHER rather than trusting the classifier's guess. */
     const float CONFIDENCE_THRESHOLD = 0.7;
 
+    /** Spreadsheet extensions read with PhpSpreadsheet; anything else is read as CSV. */
+    const array SPREADSHEET_EXTENSIONS = ['xlsx', 'xls'];
+
     public function __construct(
         private readonly SavedFileService $savedFileService,
         private readonly ValueParser $valueParser,
@@ -32,37 +39,111 @@ class CsvParserService
 
     public function parseFile(SavedFile $savedFile): void
     {
+        $rows = in_array(strtolower($savedFile->extension), self::SPREADSHEET_EXTENSIONS, true)
+            ? $this->spreadsheetRows($savedFile)
+            : $this->csvRows($savedFile);
+
+        $headerData = null;
+        $rowNumber = 1;
+
+        foreach ($rows as $row) {
+            if ($headerData === null) {
+                $headerData = $this->parseHeader($row, $savedFile->id);
+
+                continue;
+            }
+
+            $this->addRow($row, $headerData, $rowNumber);
+            $rowNumber++;
+        }
+    }
+
+    /**
+     * @return \Generator<int, list<string|null>>
+     *
+     * @throws \Exception
+     */
+    private function csvRows(SavedFile $savedFile): \Generator
+    {
         $file = Storage::disk('local')->readStream($savedFile->path);
 
         if (! $file) {
             throw new \Exception('File not found');
         }
-        $headerData = $this->parseHeader($file, $savedFile->id);
 
-        $rowNumber = 1;
-
-        while (($row = fgetcsv($file)) !== false) {
-            $this->addRow($row, $headerData, $rowNumber);
-            $rowNumber++;
+        try {
+            while (($row = fgetcsv($file)) !== false) {
+                yield $row;
+            }
+        } finally {
+            fclose($file);
         }
-        fclose($file);
-
     }
 
     /**
-     * @param  resource  $file
+     * Read the workbook's active sheet (the one shown when it is opened) row by row.
+     *
+     * Rows with no values are skipped, dates become Y-m-d strings and formulas
+     * are replaced by their results, so cells look like they would in a CSV export.
+     *
+     * @return \Generator<int, list<string|null>>
+     */
+    private function spreadsheetRows(SavedFile $savedFile): \Generator
+    {
+        $spreadsheet = IOFactory::load(Storage::disk('local')->path($savedFile->path));
+        $sheet = $spreadsheet->getActiveSheet();
+        $lastColumn = $sheet->getHighestDataColumn();
+
+        try {
+            foreach ($sheet->getRowIterator(1, $sheet->getHighestDataRow()) as $row) {
+                $cells = [];
+
+                foreach ($row->getCellIterator('A', $lastColumn) as $cell) {
+                    $cells[] = $this->spreadsheetCellValue($cell);
+                }
+
+                if (array_filter($cells, fn (?string $value): bool => $value !== null) !== []) {
+                    yield $cells;
+                }
+            }
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+        }
+    }
+
+    private function spreadsheetCellValue(Cell $cell): ?string
+    {
+        try {
+            $value = $cell->getCalculatedValue();
+        } catch (CalculationException) {
+            $value = $cell->getOldCalculatedValue();
+        }
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_bool($value)) {
+            return $value ? 'TRUE' : 'FALSE';
+        }
+
+        if (is_numeric($value) && ExcelDate::isDateTime($cell)) {
+            $date = ExcelDate::excelToDateTimeObject((float) $value);
+
+            return $date->format($date->format('His') === '000000' ? 'Y-m-d' : 'Y-m-d H:i:s');
+        }
+
+        return is_scalar($value) ? (string) $value : null;
+    }
+
+    /**
+     * @param  list<string|null>  $headerRow
      * @return array<FileHeader>
      *
      * @throws \Exception
      */
-    private function parseHeader(mixed $file, int $savedFileId): array
+    private function parseHeader(array $headerRow, int $savedFileId): array
     {
-        $headerRow = fgetcsv($file);
-
-        if ($headerRow === false) {
-            return [];
-        }
-
         $headerRow = array_map(fn (?string $header): string => trim((string) $header), $headerRow);
         $headerTypes = $this->classifyHeaders(array_filter($headerRow, filled(...)));
 

@@ -30,18 +30,18 @@ const timestamp = computed(() => {
 </script>
 
 <template>
-    <!-- Clara -->
+    <!-- Clara T. -->
     <div v-if="isAssistant" class="flex items-start gap-3 md:gap-4">
         <div
             class="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/40 bg-linear-to-br from-cyan-500/20 via-indigo-500/20 to-purple-500/20 shadow-lg shadow-cyan-950/50"
         >
-            <img src="/clara.jpeg" class="rounded-xl" alt="Clara" />
+            <img src="/clara.jpeg" class="rounded-xl" alt="Clara T." />
         </div>
         <div class="min-w-0 grow space-y-3">
             <div class="flex items-center gap-2">
                 <span
                     class="font-mono text-xs font-semibold tracking-wider text-cyan-400 uppercase"
-                    >Clara</span
+                    >Clara T.</span
                 >
                 <span class="font-mono text-xs text-zinc-500"
                     >• {{ timestamp }}</span

@@ -9,7 +9,7 @@ use App\Services\Dataset\QueryResult;
 use Illuminate\Support\Str;
 
 /**
- * State for one reply from Clara: the queries she ran and the artifacts she
+ * State for one reply from Clara T.: the queries she ran and the artifacts she
  * built from them.
  *
  * Artifacts can only be built from a QueryResult held here, so every number
@@ -190,7 +190,7 @@ class AnalysisSession
     }
 
     /**
-     * Every figure Clara is allowed to quote: values from queries run this
+     * Every figure Clara T. is allowed to quote: values from queries run this
      * turn, the dataset profile, and artifacts from earlier in the chat.
      *
      * @return list<int|float>

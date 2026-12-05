@@ -37,9 +37,9 @@ class ChatController extends Controller
     }
 
     /**
-     * Receive a user message and return Clara's reply.
+     * Receive a user message and return Clara T.'s reply.
      *
-     * Clara may run several queries and build artifacts before answering, so
+     * Clara T. may run several queries and build artifacts before answering, so
      * this can take a while. Moving it to a queued job with streamed events is
      * the natural next step (useClaraChat() already handles those events).
      */
