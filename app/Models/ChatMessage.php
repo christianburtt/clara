@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['saved_file_id', 'role', 'content', 'artifacts', 'meta'])]
 class ChatMessage extends Model
 {
+    protected $guarded = [];
+
     protected function casts(): array
     {
         return [

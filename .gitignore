@@ -46,3 +46,4 @@ yarn-error.log
 .DS_Store
 .env.herd-services.bak
 public/.DS_Store
+/coverage

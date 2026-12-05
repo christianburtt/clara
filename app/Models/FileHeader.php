@@ -19,6 +19,9 @@ class FileHeader extends Model
         'header_type' => FileHeaderType::class,
     ];
 
+    /**
+     * @return BelongsTo<SavedFile, $this>
+     */
     public function savedFile(): BelongsTo
     {
         return $this->belongsTo(SavedFile::class);

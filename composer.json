@@ -76,6 +76,11 @@
             "@types:check",
             "@php artisan test"
         ],
+        "test:coverage": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan config:clear --ansi",
+            "XDEBUG_MODE=coverage php -d zend_extension=${XDEBUG_EXTENSION:-/Applications/Herd.app/Contents/Resources/xdebug/xdebug-84-arm64.so} vendor/bin/pest --coverage"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

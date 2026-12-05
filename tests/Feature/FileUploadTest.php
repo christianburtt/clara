@@ -2,10 +2,12 @@
 
 use App\Enums\FileHeaderType;
 use App\Models\SavedFile;
+use App\Services\Parser\CsvParserService;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Ai\Classification;
+use Laravel\Ai\Responses\Data\ChoiceAnswer;
 
 test('home page renders the welcome view with Clara agent', function () {
     $response = $this->get(route('home'));
@@ -15,23 +17,19 @@ test('home page renders the welcome view with Clara agent', function () {
 });
 
 /**
- * Point the Jev column-type agent at a fake endpoint that always answers "number".
+ * Fake the column-type classifier so every column is typed with the given choice and confidence.
  */
-function fakeJevNumberResponse(): void
+function fakeHeaderType(string $choice = 'number', float $confidence = 0.95): void
 {
-    config(['services.jev.base_url' => 'https://jev.test']);
-
-    Http::preventStrayRequests();
-    Http::fake([
-        'jev.test/*' => Http::response([
-            'answers' => ['question_name' => ['choice' => 'number', 'confidence' => 0.95]],
-        ]),
-    ]);
+    Classification::fake(fn ($prompt) => array_map(
+        fn () => new ChoiceAnswer($choice, [$choice => $confidence], $confidence),
+        $prompt->questions,
+    ))->preventStrayClassifications();
 }
 
 test('user can upload and store a csv file', function () {
     Storage::fake('local');
-    fakeJevNumberResponse();
+    fakeHeaderType();
 
     $file = UploadedFile::fake()->createWithContent('customers.csv', "revenue\n100\n250\n");
 
@@ -57,9 +55,107 @@ test('user can upload and store a csv file', function () {
     $this->assertDatabaseCount('file_data_rows', 2);
 });
 
+/**
+ * Fake the column-type classifier with one type per column, in column order.
+ *
+ * @param  list<string>  $types
+ */
+function fakeHeaderTypes(array $types): void
+{
+    Classification::fake(fn ($prompt) => collect($prompt->questions)
+        ->map(fn ($question, string $key) => new ChoiceAnswer($types[(int) substr($key, strlen(CsvParserService::QUESTION_KEY_PREFIX))], [], 0.95))
+        ->all()
+    )->preventStrayClassifications();
+}
+
+/**
+ * Upload a CSV and return each stored row's values, keyed by header name.
+ *
+ * @return array<int, array<string, string|null>>
+ */
+function uploadAndReadRows(string $csv): array
+{
+    test()->post(route('upload.store'), [
+        'file' => UploadedFile::fake()->createWithContent('data.csv', $csv),
+    ])->assertRedirect();
+
+    $savedFile = SavedFile::sole();
+    $headerNames = $savedFile->headers()->pluck('header_name', 'id');
+
+    return $savedFile->cells()->orderBy('id')->get()
+        ->groupBy('row_number')
+        ->map(fn ($cells) => $cells->mapWithKeys(fn ($cell) => [$headerNames[$cell->file_header_id] => $cell->value])->all())
+        ->all();
+}
+
+test('a text value split by an unquoted comma is rejoined so later columns stay aligned', function () {
+    Storage::fake('local');
+    fakeHeaderTypes(['string', 'number', 'date']);
+
+    expect(uploadAndReadRows("name,amount,ordered_on\nSmith, Jane,100,2026-01-05\nAda,50,2026-01-06\n"))->toBe([
+        1 => ['name' => 'Smith, Jane', 'amount' => '100', 'ordered_on' => '2026-01-05'],
+        2 => ['name' => 'Ada', 'amount' => '50', 'ordered_on' => '2026-01-06'],
+    ]);
+});
+
+test('realigning a row checks a date column without crashing on text that is not a date', function () {
+    Storage::fake('local');
+    fakeHeaderTypes(['string', 'date']);
+
+    expect(uploadAndReadRows("name,ordered_on\nSmith, Jane,2026-01-05\n"))->toBe([
+        1 => ['name' => 'Smith, Jane', 'ordered_on' => '2026-01-05'],
+    ]);
+});
+
+test('the last text column takes any leftover cells', function () {
+    Storage::fake('local');
+    fakeHeaderTypes(['number', 'string']);
+
+    expect(uploadAndReadRows("id,notes\n1,Good, fast delivery\n"))->toBe([
+        1 => ['id' => '1', 'notes' => 'Good, fast delivery'],
+    ]);
+});
+
+test('extra cells that fit no column are dropped instead of failing the upload', function () {
+    Storage::fake('local');
+    fakeHeaderTypes(['number', 'number']);
+
+    expect(uploadAndReadRows("units,price\n3,10,99\n"))->toBe([
+        1 => ['units' => '3', 'price' => '10'],
+    ]);
+});
+
+test('all column headers are classified in a single call', function () {
+    Storage::fake('local');
+    fakeHeaderType();
+
+    $this->post(route('upload.store'), [
+        'file' => UploadedFile::fake()->createWithContent('orders.csv', "units,,price\n3,,10\n"),
+    ])->assertRedirect();
+
+    Classification::assertClassified(fn ($prompt) => $prompt->state === [CsvParserService::STATE => ['units', 'price']]
+        && array_keys($prompt->questions) === ['column_0', 'column_2']
+        && $prompt->questions['column_2']->instructions === CsvParserService::QUESTION.' Column: "price"'
+        && $prompt->questions['column_2']->options === CsvParserService::OPTIONS);
+
+    expect(SavedFile::sole()->headers()->orderBy('position')->get()->map(fn ($h) => [$h->header_name, $h->header_type])->all())
+        ->toBe([['units', FileHeaderType::NUMBER], ['unknown', FileHeaderType::OTHER], ['price', FileHeaderType::NUMBER]]);
+});
+
+test('columns fall back to other when the classifier is not confident', function () {
+    Storage::fake('local');
+    fakeHeaderType(confidence: 0.5);
+
+    $this->post(route('upload.store'), [
+        'file' => UploadedFile::fake()->createWithContent('customers.csv', "revenue\n100\n"),
+    ])->assertRedirect();
+
+    expect(SavedFile::sole()->headers()->sole()->header_type)->toBe(FileHeaderType::OTHER);
+});
+
 test('parsed cells record their row number so records can be reassembled', function () {
     Storage::fake('local');
-    fakeJevNumberResponse();
+    fakeHeaderType();
 
     $this->post(route('upload.store'), [
         'file' => UploadedFile::fake()->createWithContent('orders.csv', "units,price\n3,10\n5,20\n"),
@@ -115,7 +211,7 @@ test('file upload rejects unsupported file types', function () {
 
 test('supports json upload responses', function () {
     Storage::fake('local');
-    fakeJevNumberResponse();
+    fakeHeaderType();
 
     $file = UploadedFile::fake()->createWithContent('metrics.csv', "visits\n42\n");
 
