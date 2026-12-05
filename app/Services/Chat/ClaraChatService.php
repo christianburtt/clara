@@ -3,6 +3,7 @@
 namespace App\Services\Chat;
 
 use App\Ai\Agents\ClaraAgent;
+use App\Ai\Guardrails\InputGuardrail;
 use App\Models\ChatMessage;
 use App\Models\SavedFile;
 use App\Services\Dataset\DatasetQueryService;
@@ -32,6 +33,7 @@ class ClaraChatService
     public function __construct(
         private readonly DatasetQueryService $queries,
         private readonly FigureVerifier $verifier,
+        private readonly InputGuardrail $guardrail,
     ) {}
 
     /**
@@ -66,18 +68,31 @@ class ClaraChatService
     /**
      * Answer a user message and persist both sides of the exchange.
      *
+     * Messages are screened by the input guardrail before Clara sees them; a
+     * blocked exchange is stored for the user but never sent back to the model.
      * Nothing is stored if the agent fails, so the client can safely retry.
      *
      * @return array{user_message: ChatMessagePayload, assistant_message: ChatMessagePayload}
      */
     public function reply(SavedFile $savedFile, string $content, ?string $clientId = null): array
     {
-        [$answer, $artifacts, $meta] = $this->queries->isQueryable($savedFile)
-            ? $this->analyse($savedFile, $content)
-            : ["I can't read the rows of **{$savedFile->original_name}** — it was uploaded before I could keep track of which values belong together. Please upload it again and I'll take it from there.", [], []];
+        $userMeta = null;
+
+        if (! $this->queries->isQueryable($savedFile)) {
+            [$answer, $artifacts, $meta] = ["I can't read the rows of **{$savedFile->original_name}** — it was uploaded before I could keep track of which values belong together. Please upload it again and I'll take it from there.", [], []];
+        } else {
+            $verdict = $this->guardrail->inspect($content, $savedFile->headers()->pluck('header_name')->all());
+
+            if ($verdict['allowed']) {
+                [$answer, $artifacts, $meta] = $this->analyse($savedFile, $content);
+            } else {
+                $userMeta = ['blocked' => true];
+                [$answer, $artifacts, $meta] = [$verdict['reason'], [], ['blocked' => true, 'guardrail_scores' => $verdict['scores']]];
+            }
+        }
 
         [$user, $assistant] = DB::transaction(fn () => [
-            $savedFile->chatMessages()->create(['role' => 'user', 'content' => $content]),
+            $savedFile->chatMessages()->create(['role' => 'user', 'content' => $content, 'meta' => $userMeta]),
             $savedFile->chatMessages()->create([
                 'role' => 'assistant',
                 'content' => $answer,
@@ -101,7 +116,9 @@ class ClaraChatService
     {
         $profile = $this->queries->profile($savedFile);
         $session = new AnalysisSession($savedFile, $this->queries);
-        $previous = $savedFile->chatMessages()->reorder('id', 'desc')->limit((int) config('clara.history', 20))->get()->reverse()->values();
+        $previous = $savedFile->chatMessages()->reorder('id', 'desc')->limit((int) config('clara.history', 20))->get()
+            ->reject(fn (ChatMessage $m) => ! empty($m->meta['blocked']))
+            ->reverse()->values();
 
         $session->rememberNumbers($this->numbersIn($profile));
         foreach ($previous as $message) {

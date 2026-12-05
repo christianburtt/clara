@@ -5,18 +5,25 @@ namespace App\Services\Parser;
 use App\Enums\FileHeaderType;
 use App\Models\FileHeader;
 use App\Models\SavedFile;
-use App\Services\Agents\DecisionAgents\JevAgent;
 use Carbon\Carbon;
 use Carbon\Exceptions\InvalidDateException;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Ai\Classification;
+use Laravel\Ai\Classification\Choice;
 
 class CsvParserService
 {
-    const string STATE = 'The header column name is: ';
+    /** State key under which every column name in the file is sent to the classifier. */
+    const string STATE = 'column_names';
 
     const string QUESTION = 'What is the most likely data type for this column?';
 
+    const string QUESTION_KEY_PREFIX = 'column_';
+
     const array OPTIONS = ['string' => 'text based', 'number' => 'numeric', 'date' => 'a specific date, not a range or timestamp', 'other' => 'anything else'];
+
+    /** Below this confidence a column is typed as OTHER rather than trusting the classifier's guess. */
+    const float CONFIDENCE_THRESHOLD = 0.7;
 
     public function __construct(private readonly SavedFileService $savedFileService) {}
 
@@ -47,36 +54,59 @@ class CsvParserService
      */
     private function parseHeader(mixed $file, int $savedFileId): array
     {
+        $headerRow = array_map(fn (?string $header): string => trim((string) $header), fgetcsv($file));
+        $headerTypes = $this->classifyHeaders(array_filter($headerRow, filled(...)));
+
         $headerData = [];
-        $headerRow = fgetcsv($file);
 
-        $jevAgent = app(JevAgent::class);
-
-        /**
-         * @var $i int
-         * @var $header string
-         */
         foreach ($headerRow as $i => $header) {
-            $header = trim($header);
-
-            if (blank($header)) {
-                $headerData[] = $this->savedFileService->addHeader(
-                    header_name: 'unknown',
-                    header_type: FileHeaderType::OTHER,
-                    position: $i,
-                    saved_file_id: $savedFileId);
-
-                continue;
-            }
-
             $headerData[] = $this->savedFileService->addHeader(
-                header_name: $header,
-                header_type: $jevAgent->option(self::STATE.$header, self::QUESTION, self::OPTIONS),
+                header_name: blank($header) ? 'unknown' : $header,
+                header_type: $headerTypes[$i] ?? FileHeaderType::OTHER,
                 position: $i,
                 saved_file_id: $savedFileId);
         }
 
         return $headerData;
+    }
+
+    /**
+     * Ask the classifier which data type each column most likely holds, in a single call.
+     *
+     * Every column gets its own question, keyed by position, and the classifier
+     * sees all the column names as context.
+     *
+     * @param  array<int, string>  $headers  Non-blank header names keyed by column position.
+     * @return array<int, FileHeaderType>
+     */
+    private function classifyHeaders(array $headers): array
+    {
+        if ($headers === []) {
+            return [];
+        }
+
+        $questions = [];
+
+        foreach ($headers as $i => $header) {
+            $questions[self::QUESTION_KEY_PREFIX.$i] = new Choice(self::QUESTION.' Column: "'.$header.'"', self::OPTIONS);
+        }
+
+        $response = Classification::of([self::STATE => array_values($headers)])
+            ->questions($questions)
+            ->classify();
+
+        $types = [];
+
+        foreach ($headers as $i => $header) {
+            $answer = $response->answer(self::QUESTION_KEY_PREFIX.$i);
+            $confidence = $answer->confidence ?? $answer->probabilityOf($answer->choice);
+
+            $types[$i] = $confidence >= self::CONFIDENCE_THRESHOLD
+                ? FileHeaderType::tryFrom($answer->choice) ?? FileHeaderType::OTHER
+                : FileHeaderType::OTHER;
+        }
+
+        return $types;
     }
 
     /**
