@@ -3,7 +3,7 @@
 namespace App\Services\Chat;
 
 /**
- * Checks that figures Clara writes in prose can be traced to values that
+ * Checks that figures Clara T. writes in prose can be traced to values that
  * actually came out of the uploaded file.
  *
  * A written figure is accepted when it matches a known value after rounding

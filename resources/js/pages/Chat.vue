@@ -20,7 +20,7 @@ const showColumns = ref(false);
 const chat = useClaraChat({
     datasetId: props.dataset.id,
     initialMessages: props.messages,
-    // Pop the newest artifact onto the canvas as soon as Clara makes it.
+    // Pop the newest artifact onto the canvas as soon as Clara T. makes it.
     onArtifacts: (artifacts) => {
         const newest = artifacts[artifacts.length - 1];
         if (newest) {
@@ -164,7 +164,7 @@ const columnTypeDot: Record<string, string> = {
                         <div class="flex items-center gap-2">
                             <span
                                 class="font-mono text-sm font-semibold tracking-wider text-zinc-100 uppercase"
-                                >Clara</span
+                                >Clara T.</span
                             >
                             <span
                                 class="rounded border border-cyan-800/60 bg-cyan-950/80 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300"
@@ -345,7 +345,7 @@ const columnTypeDot: Record<string, string> = {
                             class="space-y-8"
                             role="log"
                             aria-live="polite"
-                            aria-label="Conversation with Clara"
+                            aria-label="Conversation with Clara T."
                         >
                             <transition-group
                                 enter-active-class="transition duration-300 ease-out"
@@ -382,7 +382,7 @@ const columnTypeDot: Record<string, string> = {
                                 </div>
                                 <div
                                     class="flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 px-3 py-2"
-                                    aria-label="Clara is thinking"
+                                    aria-label="Clara T. is thinking"
                                 >
                                     <span
                                         class="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-400 [animation-delay:-0.3s]"

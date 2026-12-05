@@ -9,9 +9,9 @@ use Laravel\Ai\Responses\Data\BooleanAnswer;
 use UnexpectedValueException;
 
 /**
- * Screens a user's message with the AI SDK's classifier before Clara sees it.
+ * Screens a user's message with the AI SDK's classifier before Clara T. sees it.
  *
- * Off-topic requests and prompt injections are stopped here, so Clara's own
+ * Off-topic requests and prompt injections are stopped here, so Clara T.'s own
  * instructions only need to cover how to analyse the data.
  */
 class InputGuardrail

@@ -15,7 +15,7 @@ use Inertia\Response;
 class FileUploadController extends Controller
 {
     /**
-     * Display the Clara data analysis agent home view.
+     * Display the Clara T. data analysis agent home view.
      */
     public function index(): Response
     {

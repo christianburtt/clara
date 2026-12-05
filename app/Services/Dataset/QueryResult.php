@@ -4,7 +4,7 @@ namespace App\Services\Dataset;
 
 /**
  * The output of a query executed against an uploaded file. Every artifact
- * Clara produces is built from one of these, never from model-written values.
+ * Clara T. produces is built from one of these, never from model-written values.
  */
 final readonly class QueryResult
 {
@@ -37,7 +37,7 @@ final readonly class QueryResult
     }
 
     /**
-     * Every numeric value in the result, used to verify figures Clara quotes.
+     * Every numeric value in the result, used to verify figures Clara T. quotes.
      *
      * @return list<int|float>
      */

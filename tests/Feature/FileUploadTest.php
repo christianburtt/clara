@@ -9,7 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Classification;
 use Laravel\Ai\Responses\Data\ChoiceAnswer;
 
-test('home page renders the welcome view with Clara agent', function () {
+test('home page renders the welcome view with Clara T. agent', function () {
     $response = $this->get(route('home'));
 
     $response->assertOk();

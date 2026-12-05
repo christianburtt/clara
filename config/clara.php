@@ -8,7 +8,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | The Laravel AI provider (see config/ai.php in the laravel/ai package) and
-    | model Clara uses to answer questions. Leave the model empty to use the
+    | model Clara T. uses to answer questions. Leave the model empty to use the
     | provider's default text model.
     |
     */
@@ -38,7 +38,7 @@ return [
     | Figure verification
     |--------------------------------------------------------------------------
     |
-    | When enabled, figures in Clara's reply are checked against the values her
+    | When enabled, figures in Clara T.'s reply are checked against the values her
     | queries returned. If any can't be traced to the file, she is asked to
     | revise once; anything still unverified is flagged to the user.
     |

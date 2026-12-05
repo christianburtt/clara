@@ -38,7 +38,7 @@ export interface MarkdownArtifactData {
 
 /**
  * Where an artifact's data came from. Every chart and table is built from a
- * query Clara ran against the uploaded file.
+ * query Clara T. ran against the uploaded file.
  */
 export interface ArtifactSource {
     file: string;

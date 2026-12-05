@@ -165,10 +165,10 @@ function formatDate(isoString: string): string {
 </script>
 
 <template>
-    <Head title="Clara — Data Analysis Agent">
+    <Head title="Clara T. — Data Analysis Agent">
         <meta
             name="description"
-            content="Meet Clara, an autonomous data analysis agent for CSV and Excel files."
+            content="Meet Clara T., an autonomous data analysis agent for CSV and Excel files."
         />
     </Head>
 
@@ -194,7 +194,7 @@ function formatDate(isoString: string): string {
                 class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4"
             >
                 <div class="flex items-center gap-3">
-                    <!-- Clara Bot Icon -->
+                    <!-- Clara T. Bot Icon -->
                     <div
                         class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/40 bg-linear-to-br from-cyan-500/20 to-indigo-500/20 shadow-inner shadow-cyan-500/20"
                     >
@@ -219,7 +219,7 @@ function formatDate(isoString: string): string {
                         <div class="flex items-center gap-2">
                             <span
                                 class="font-mono text-sm font-semibold tracking-wider text-zinc-100 uppercase"
-                                >Clara</span
+                                >Clara T.</span
                             >
                             <span
                                 class="rounded border border-cyan-800/60 bg-cyan-950/80 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300"
@@ -247,7 +247,7 @@ function formatDate(isoString: string): string {
         <main
             class="relative z-10 mx-auto flex w-full max-w-4xl grow flex-col justify-center px-6 py-12 md:py-16"
         >
-            <!-- Clara's Speech / Welcome Card -->
+            <!-- Clara T.'s Speech / Welcome Card -->
             <div
                 class="relative mb-8 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-6 shadow-2xl backdrop-blur-xl md:p-8"
             >
@@ -259,7 +259,7 @@ function formatDate(isoString: string): string {
                 <div
                     class="flex flex-col items-start gap-5 md:flex-row md:items-center"
                 >
-                    <!-- Clara Avatar -->
+                    <!-- Clara T. Avatar -->
                     <div class="relative shrink-0">
                         <div
                             class="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-400/40 bg-linear-to-br from-cyan-500/20 via-indigo-500/20 to-purple-500/20 shadow-lg shadow-cyan-950/50"
@@ -282,14 +282,14 @@ function formatDate(isoString: string): string {
                         <div class="flex items-center gap-2">
                             <span
                                 class="font-mono text-xs font-semibold tracking-wider text-cyan-400 uppercase"
-                                >Clara</span
+                                >Clara T.</span
                             >
                             <span class="font-mono text-xs text-zinc-400"
                                 >• Just now</span
                             >
                         </div>
 
-                        <!-- Clara's exact greeting in Google Font Noto/Novo Serif -->
+                        <!-- Clara T.'s exact greeting in Google Font Noto/Novo Serif -->
                         <h1
                             class="font-serif text-2xl leading-snug font-normal tracking-normal text-zinc-100 sm:text-3xl"
                         >
@@ -355,7 +355,7 @@ function formatDate(isoString: string): string {
                                 </div>
 
                                 <p class="font-serif text-lg text-emerald-100">
-                                    Clara received
+                                    Clara T. received
                                     <span
                                         class="font-mono font-semibold underline decoration-emerald-500/40 underline-offset-4"
                                         >{{ storedFile.original_name }}</span
@@ -448,7 +448,7 @@ function formatDate(isoString: string): string {
                                         d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
                                     />
                                 </svg>
-                                <span>Start Chat with Clara</span>
+                                <span>Start Chat with Clara T.</span>
                             </Link>
                             <button
                                 type="button"
@@ -758,7 +758,7 @@ function formatDate(isoString: string): string {
                     </h4>
                     <p class="mt-1 font-mono text-xs text-zinc-400">
                         Ask questions, spot anomalies, and generate charts with
-                        Clara.
+                        Clara T.
                     </p>
                 </div>
             </div>
@@ -771,7 +771,7 @@ function formatDate(isoString: string): string {
             <div
                 class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-6 sm:flex-row"
             >
-                <span>Clara Data Analysis Agent</span>
+                <span>Clara T. Data Analysis Agent</span>
                 <span>Ready for backend parsing &amp; conversations</span>
             </div>
         </footer>

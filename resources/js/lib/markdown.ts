@@ -1,5 +1,5 @@
 /**
- * Minimal, dependency-free Markdown → HTML for Clara's messages and
+ * Minimal, dependency-free Markdown → HTML for Clara T.'s messages and
  * markdown artifacts. Escapes all HTML first, so output is safe for v-html.
  * Supports: headings, bold, italics, inline code, fenced code, lists,
  * blockquotes, links (http/https only) and paragraphs.
