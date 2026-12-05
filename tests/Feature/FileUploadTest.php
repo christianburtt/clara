@@ -79,9 +79,12 @@ function uploadAndReadRows(string $csv): array
         'file' => UploadedFile::fake()->createWithContent('data.csv', $csv),
     ])->assertRedirect();
 
-    return SavedFile::sole()->cells()->with('fileHeader')->orderBy('id')->get()
+    $savedFile = SavedFile::sole();
+    $headerNames = $savedFile->headers()->pluck('header_name', 'id');
+
+    return $savedFile->cells()->orderBy('id')->get()
         ->groupBy('row_number')
-        ->map(fn ($cells) => $cells->mapWithKeys(fn ($cell) => [$cell->fileHeader->header_name => $cell->value])->all())
+        ->map(fn ($cells) => $cells->mapWithKeys(fn ($cell) => [$headerNames[$cell->file_header_id] => $cell->value])->all())
         ->all();
 }
 
