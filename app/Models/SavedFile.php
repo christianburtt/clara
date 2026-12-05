@@ -21,9 +21,9 @@ class SavedFile extends Model
     /**
      * Uploads expire 24 hours after they are made.
      *
-     * @return Builder<static>
+     * @return Builder|SavedFile
      */
-    public function prunable(): Builder
+    public function prunable(): Builder|SavedFile
     {
         return static::where('created_at', '<=', now()->subDay());
     }

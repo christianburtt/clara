@@ -5,11 +5,11 @@ namespace App\Services\Parser;
 use App\Enums\FileHeaderType;
 use App\Models\FileHeader;
 use App\Models\SavedFile;
-use Carbon\Carbon;
-use Carbon\Exceptions\InvalidDateException;
+use App\Services\Dataset\ValueParser;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Classification;
 use Laravel\Ai\Classification\Choice;
+use Laravel\Ai\Responses\Data\ChoiceAnswer;
 
 class CsvParserService
 {
@@ -25,7 +25,10 @@ class CsvParserService
     /** Below this confidence a column is typed as OTHER rather than trusting the classifier's guess. */
     const float CONFIDENCE_THRESHOLD = 0.7;
 
-    public function __construct(private readonly SavedFileService $savedFileService) {}
+    public function __construct(
+        private readonly SavedFileService $savedFileService,
+        private readonly ValueParser $valueParser,
+    ) {}
 
     public function parseFile(SavedFile $savedFile): void
     {
@@ -54,7 +57,13 @@ class CsvParserService
      */
     private function parseHeader(mixed $file, int $savedFileId): array
     {
-        $headerRow = array_map(fn (?string $header): string => trim((string) $header), fgetcsv($file));
+        $headerRow = fgetcsv($file);
+
+        if ($headerRow === false) {
+            return [];
+        }
+
+        $headerRow = array_map(fn (?string $header): string => trim((string) $header), $headerRow);
         $headerTypes = $this->classifyHeaders(array_filter($headerRow, filled(...)));
 
         $headerData = [];
@@ -99,6 +108,13 @@ class CsvParserService
 
         foreach ($headers as $i => $header) {
             $answer = $response->answer(self::QUESTION_KEY_PREFIX.$i);
+
+            if (! $answer instanceof ChoiceAnswer) {
+                $types[$i] = FileHeaderType::OTHER;
+
+                continue;
+            }
+
             $confidence = $answer->confidence ?? $answer->probabilityOf($answer->choice);
 
             $types[$i] = $confidence >= self::CONFIDENCE_THRESHOLD
@@ -110,75 +126,62 @@ class CsvParserService
     }
 
     /**
+     * Store one data row, realigning it first if it has more cells than there are headers.
+     *
+     * @param  list<string|null>  $csvData
      * @param  array<FileHeader>  $headerData
      * @param  int  $rowNumber  1-based data row index, used to reassemble cells into records.
      */
-    private function addRow(array|false $csvData, array $headerData, int $rowNumber): void
+    private function addRow(array $csvData, array $headerData, int $rowNumber): void
     {
-        $strictValidation = count($csvData) > count($headerData);
-
-        foreach ($csvData as $i => $value) {
-            if (blank($value) && $headerData[$i]->header_type === FileHeaderType::OTHER) {
+        foreach ($this->alignCells($csvData, $headerData) as $i => $value) {
+            if ($value === null || (blank($value) && $headerData[$i]->header_type === FileHeaderType::OTHER)) {
                 continue;
             }
 
-            if ($strictValidation) {
-                $isValidData = $this->validateDataForHeader($value, $headerData[$i]->header_type);
+            $this->savedFileService->addData($value, $headerData[$i]->id, $headerData[$i]->saved_file_id, $rowNumber);
+        }
+    }
 
-                if ($isValidData) {
-                    $this->savedFileService
-                        ->addData(
-                            $value,
-                            $headerData[$i]->id,
-                            $headerData[$i]->saved_file_id,
-                            $rowNumber);
+    /**
+     * Map a row's cells onto the headers by position.
+     *
+     * When a text value contains an unquoted comma it is split across extra
+     * cells and everything after it shifts right. A text column takes the
+     * following cells back while they don't fit the next column's type (or,
+     * for the last column, takes whatever is left over). Leftover cells that
+     * can't be placed are dropped.
+     *
+     * @param  list<string|null>  $csvData
+     * @param  array<FileHeader>  $headerData
+     * @return array<int, string|null> Cell values keyed by header index; null when the row is short.
+     */
+    private function alignCells(array $csvData, array $headerData): array
+    {
+        $extraCells = count($csvData) - count($headerData);
+        $cursor = 0;
+        $aligned = [];
 
-                    continue;
-                }
+        foreach ($headerData as $i => $header) {
+            $value = $csvData[$cursor++] ?? null;
 
-                // check next column against current header
-                // if a string had a comma in it, the data would be off by one
-                $isValidData = $this->validateDataForHeader($csvData[$i + 1], $headerData[$i]->header_type);
-                if ($isValidData) {
-                    $this->savedFileService
-                        ->addData(
-                            $value,
-                            $headerData[$i]->id,
-                            $headerData[$i]->saved_file_id,
-                            $rowNumber);
-
-                    continue;
-                }
-
-                // TODO more in-depth validation here
-                continue;
+            while ($extraCells > 0 && $header->header_type === FileHeaderType::STRING
+                && (! isset($headerData[$i + 1]) || ! $this->fitsType($csvData[$cursor], $headerData[$i + 1]->header_type))) {
+                $value .= ','.$csvData[$cursor++];
+                $extraCells--;
             }
 
-            $this->savedFileService
-                ->addData(
-                    $value,
-                    $headerData[$i]->id,
-                    $headerData[$i]->saved_file_id,
-                    $rowNumber);
+            $aligned[$i] = $value;
         }
+
+        return $aligned;
     }
 
-    private function validateDate($testValue): bool
-    {
-        try {
-            Carbon::parse($testValue);
-
-            return true;
-        } catch (InvalidDateException $e) {
-            return false;
-        }
-    }
-
-    private function validateDataForHeader(mixed $value, FileHeaderType $headerType): bool
+    private function fitsType(?string $value, FileHeaderType $headerType): bool
     {
         return match ($headerType) {
-            FileHeaderType::NUMBER => is_numeric($value),
-            FileHeaderType::DATE => $this->validateDate($value),
+            FileHeaderType::NUMBER => blank($value) || $this->valueParser->number($value) !== null,
+            FileHeaderType::DATE => blank($value) || $this->valueParser->date($value) !== null,
             default => true,
         };
     }

@@ -55,6 +55,73 @@ test('user can upload and store a csv file', function () {
     $this->assertDatabaseCount('file_data_rows', 2);
 });
 
+/**
+ * Fake the column-type classifier with one type per column, in column order.
+ *
+ * @param  list<string>  $types
+ */
+function fakeHeaderTypes(array $types): void
+{
+    Classification::fake(fn ($prompt) => collect($prompt->questions)
+        ->map(fn ($question, string $key) => new ChoiceAnswer($types[(int) substr($key, strlen(CsvParserService::QUESTION_KEY_PREFIX))], [], 0.95))
+        ->all()
+    )->preventStrayClassifications();
+}
+
+/**
+ * Upload a CSV and return each stored row's values, keyed by header name.
+ *
+ * @return array<int, array<string, string|null>>
+ */
+function uploadAndReadRows(string $csv): array
+{
+    test()->post(route('upload.store'), [
+        'file' => UploadedFile::fake()->createWithContent('data.csv', $csv),
+    ])->assertRedirect();
+
+    return SavedFile::sole()->cells()->with('fileHeader')->orderBy('id')->get()
+        ->groupBy('row_number')
+        ->map(fn ($cells) => $cells->mapWithKeys(fn ($cell) => [$cell->fileHeader->header_name => $cell->value])->all())
+        ->all();
+}
+
+test('a text value split by an unquoted comma is rejoined so later columns stay aligned', function () {
+    Storage::fake('local');
+    fakeHeaderTypes(['string', 'number', 'date']);
+
+    expect(uploadAndReadRows("name,amount,ordered_on\nSmith, Jane,100,2026-01-05\nAda,50,2026-01-06\n"))->toBe([
+        1 => ['name' => 'Smith, Jane', 'amount' => '100', 'ordered_on' => '2026-01-05'],
+        2 => ['name' => 'Ada', 'amount' => '50', 'ordered_on' => '2026-01-06'],
+    ]);
+});
+
+test('realigning a row checks a date column without crashing on text that is not a date', function () {
+    Storage::fake('local');
+    fakeHeaderTypes(['string', 'date']);
+
+    expect(uploadAndReadRows("name,ordered_on\nSmith, Jane,2026-01-05\n"))->toBe([
+        1 => ['name' => 'Smith, Jane', 'ordered_on' => '2026-01-05'],
+    ]);
+});
+
+test('the last text column takes any leftover cells', function () {
+    Storage::fake('local');
+    fakeHeaderTypes(['number', 'string']);
+
+    expect(uploadAndReadRows("id,notes\n1,Good, fast delivery\n"))->toBe([
+        1 => ['id' => '1', 'notes' => 'Good, fast delivery'],
+    ]);
+});
+
+test('extra cells that fit no column are dropped instead of failing the upload', function () {
+    Storage::fake('local');
+    fakeHeaderTypes(['number', 'number']);
+
+    expect(uploadAndReadRows("units,price\n3,10,99\n"))->toBe([
+        1 => ['units' => '3', 'price' => '10'],
+    ]);
+});
+
 test('all column headers are classified in a single call', function () {
     Storage::fake('local');
     fakeHeaderType();

@@ -29,7 +29,7 @@ class ChatController extends Controller
                 'uploaded_at' => $savedFile->created_at?->toIso8601String(),
                 'columns' => $savedFile->headers->map(fn ($header): array => [
                     'name' => $header->header_name,
-                    'type' => $header->header_type?->value,
+                    'type' => $header->header_type->value,
                 ])->values()->all(),
             ],
             'messages' => $this->claraChatService->conversation($savedFile),

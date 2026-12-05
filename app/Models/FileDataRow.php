@@ -14,11 +14,9 @@ class FileDataRow extends Model
         'saved_file_id',
     ];
 
-    public function fileHeader(): BelongsTo
-    {
-        return $this->belongsTo(FileHeader::class);
-    }
-
+    /**
+     * @return BelongsTo<SavedFile, $this>
+     */
     public function savedFile(): BelongsTo
     {
         return $this->belongsTo(SavedFile::class);

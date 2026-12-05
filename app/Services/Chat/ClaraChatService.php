@@ -5,6 +5,7 @@ namespace App\Services\Chat;
 use App\Ai\Agents\ClaraAgent;
 use App\Ai\Guardrails\InputGuardrail;
 use App\Models\ChatMessage;
+use App\Models\FileHeader;
 use App\Models\SavedFile;
 use App\Services\Dataset\DatasetQueryService;
 use Illuminate\Support\Facades\DB;
@@ -81,7 +82,7 @@ class ClaraChatService
         if (! $this->queries->isQueryable($savedFile)) {
             [$answer, $artifacts, $meta] = ["I can't read the rows of **{$savedFile->original_name}** — it was uploaded before I could keep track of which values belong together. Please upload it again and I'll take it from there.", [], []];
         } else {
-            $verdict = $this->guardrail->inspect($content, $savedFile->headers()->pluck('header_name')->all());
+            $verdict = $this->guardrail->inspect($content, array_values($savedFile->headers->map(fn (FileHeader $header): string => $header->header_name)->all()));
 
             if ($verdict['allowed']) {
                 [$answer, $artifacts, $meta] = $this->analyse($savedFile, $content);

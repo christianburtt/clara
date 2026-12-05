@@ -4,6 +4,9 @@ namespace App\Ai\Guardrails;
 
 use Laravel\Ai\Classification;
 use Laravel\Ai\Classification\Boolean;
+use Laravel\Ai\Responses\ClassificationResponse;
+use Laravel\Ai\Responses\Data\BooleanAnswer;
+use UnexpectedValueException;
 
 /**
  * Screens a user's message with the AI SDK's classifier before Clara sees it.
@@ -41,8 +44,8 @@ class InputGuardrail
             ->classify();
 
         $scores = [
-            'injection_probability' => (float) $result['is_prompt_injection']->probability,
-            'relevance_probability' => (float) $result['is_dataset_relevant']->probability,
+            'injection_probability' => $this->probabilityOf($result, 'is_prompt_injection'),
+            'relevance_probability' => $this->probabilityOf($result, 'is_dataset_relevant'),
         ];
 
         $reason = match (true) {
@@ -52,5 +55,21 @@ class InputGuardrail
         };
 
         return ['allowed' => $reason === null, 'reason' => $reason, 'scores' => $scores];
+    }
+
+    /**
+     * The probability of "true" for one of the yes / no questions.
+     *
+     * @throws UnexpectedValueException if the classifier did not return a yes / no answer.
+     */
+    private function probabilityOf(ClassificationResponse $result, string $question): float
+    {
+        $answer = $result->answer($question);
+
+        if (! $answer instanceof BooleanAnswer) {
+            throw new UnexpectedValueException("Expected a yes / no answer for [{$question}].");
+        }
+
+        return $answer->probability;
     }
 }
